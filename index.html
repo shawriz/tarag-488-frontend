@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TARAG-488 Crop Pest &amp; Disease Assistant</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f7f8fa; color: #1a1a1a; }
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  header { background: #0f62fe; color: #fff; padding: 16px 24px; border-radius: 8px; margin-bottom: 20px; }
+  header h1 { margin: 0 0 6px 0; font-size: 20px; }
+  header p { margin: 0; font-size: 14px; opacity: 0.95; }
+
+  /* connection banner */
+  .conn { margin-bottom: 16px; padding: 10px 14px; border-radius: 6px; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .conn.warn { background: #fff3cd; color: #7a5a00; border: 1px solid #e2c97a; }
+  .conn.ok   { background: #d1e7dd; color: #0f5132; border: 1px solid #b7dbb9; }
+
+  .row { display: grid; grid-template-columns: 3fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 700px){ .row { grid-template-columns: 1fr; } }
+
+  .card { background: #fff; border: 1px solid #d9dce3; border-radius: 8px; padding: 16px; }
+  .card h2 { margin: 0 0 12px 0; font-size: 15px; color: #0f62fe; }
+  #settings-card { margin-bottom: 16px; }
+
+  label { font-size: 13px; font-weight: 600; display: block; margin: 10px 0 4px 0; color: #333; }
+  input[type=text], input[type=number], select { width: 100%; padding: 8px 10px; border: 1px solid #c3c7d1; border-radius: 6px; font-size: 14px; }
+  input[type=text]:focus, input[type=number]:focus { outline: none; border-color: #0f62fe; }
+
+  textarea { width: 100%; min-height: 70px; padding: 8px 10px; border: 1px solid #c3c7d1; border-radius: 6px; font-size: 14px; resize: vertical; font-family: inherit; }
+  textarea:focus { outline: none; border-color: #0f62fe; }
+
+  .btn { background: #0f62fe; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #0d51d6; }
+  .btn.secondary { background: #5c6270; }
+  .btn.secondary:hover { background: #4c515e; }
+  .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-group { display: flex; gap: 8px; margin-top: 14px; padding-bottom: 16px; }
+
+  #chat { border: 1px solid #d9dce3; border-radius: 8px; height: 340px; overflow-y: auto; padding: 12px; background: #fbfcfd; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.5; }
+  .msg.user { background: #e7f0ff; border-left: 4px solid #0f62fe; align-self: flex-end; max-width: 80%; margin-left: auto; }
+  .msg.assistant { background: #fff; border: 1px solid #e3e6eb; align-self: flex-start; max-width: 85%; margin-right: auto; }
+  .msg.error { background: #fdecea; color: #8a1f1f; border: 1px solid #f2c9c3; }
+
+  .examples { margin-top: 10px; }
+  .examples button { background: #f3f5f9; border: 1px solid #d9dce3; color: #333; padding: 6px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; margin: 4px 4px 4px 0; text-align: left; }
+  .examples button:hover { background: #e7eaf1; }
+
+  table.sources { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  table.sources th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #d9dce3; background: #f3f5f9; color: #333; }
+  table.sources td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  table.sources tr:hover { background: #f8f9fb; }
+
+  .info { font-size: 12.5px; color: #444; line-height: 1.6; margin-top: 10px; white-space: pre-wrap; }
+  .info b { color: #1a1a1a; }
+  .detail { margin-top: 8px; border-top: 1px dashed #ccc; padding-top: 8px; font-size: 12px; color: #555; }
+
+  .setting-row { margin: 10px 0; }
+  .setting-row.inline { display: flex; gap: 12px; align-items: center; }
+  .setting-row.inline > div { flex: 1; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .checkbox-row input { width: auto; flex: 0; }
+
+  .footer-note { font-size: 12px; color: #666; margin-top: 14px; border-top: 1px solid #e3e6eb; padding-top: 10px; }
+
+  .hidden { display: none !important; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #eef2f7; color: #224; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Crop Pest &amp; Disease Assistant (TARAG-488)</h1>
+  <p>Time-aware RAG over crop-protection records. Every answer cites the record IDs shown below.</p>
+</header>
+
+<div class="container">
+  <!-- connection -->
+  <div id="conn" class="conn warn hidden">
+    <span id="conn-icon">&#9888;</span>
+    <span id="conn-msg">Backend not connected. Enter your Render API URL below.</span>
+    <button class="btn secondary" id="open-settings" style="margin-left:auto;">Set backend URL</button>
+  </div>
+
+  <div id="settings-card" class="card hidden">
+    <h2>Backend connection (set once)</h2>
+    <label>Your Render backend URL</label>
+    <input type="text" id="backendUrl" placeholder="https://tarag-488-api.onrender.com" value="https://tarag-488-api.onrender.com">
+    <div class="btn-group" style="margin-top:12px; padding-bottom:0;">
+      <button class="btn" id="saveSettings">Save &amp; test</button>
+      <button class="btn secondary" id="cancelSettings">Cancel</button>
+    </div>
+    <div id="settingsResult" style="margin-top:10px; font-size:12px;"></div>
+  </div>
+
+  <div class="row">
+    <!-- left: chat -->
+    <div>
+      <div class="card" style="padding-bottom:0;">
+        <h2>Chat</h2>
+        <div id="chat"></div>
+        <textarea id="question" placeholder="Type your question in English or বাংলা (Bengali) ..."></textarea>
+        <div class="examples" id="examples"></div>
+        <div class="btn-group">
+          <button class="btn" id="sendBtn">Ask</button>
+          <button class="btn secondary" id="clearBtn">Clear chat</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- right: settings -->
+    <div class="card" style="position:sticky; top:16px;">
+      <h2>Options</h2>
+
+      <label>Language</label>
+      <select id="lang">
+        <option value="auto">Auto (Bangla question &#8594; Bangla answer)</option>
+        <option value="en">English only</option>
+      </select>
+
+      <label>Retrieval method</label>
+      <select id="method">
+        <option value="time_aware">Time-aware (recommended)</option>
+        <option value="vector">Vector (FAISS)</option>
+        <option value="hybrid">Hybrid (vector + BM25)</option>
+        <option value="bm25">BM25 (keyword)</option>
+      </select>
+
+      <div class="setting-row inline">
+        <div style="flex:1;">
+          <label>Top-k records</label>
+          <input type="number" id="topK" value="5" min="1" max="10">
+        </div>
+        <div style="flex:1;">
+          <label>FAISS index</label>
+          <select id="index"><option value="hnsw">hnsw</option></select>
+        </div>
+      </div>
+
+      <div class="setting-row inline">
+        <div style="flex:1;">
+          <label>Embedding model</label>
+          <select id="model"><option value="minilm">MiniLM</option></select>
+        </div>
+        <div style="flex:1;">
+          <label>Pest/disease contains</label>
+          <input type="text" id="diseaseF" placeholder="e.g. mite">
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <label>Time/stage contains</label>
+        <input type="text" id="timeF" placeholder="e.g. June">
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="compare" checked>
+        <label style="margin:0;">Also show LLM-only answer (no retrieval)</label>
+      </div>
+
+      <div class="footer-note">Cross-encoder re-rank is off on the free backend (kept under 512 MB).</div>
+    </div>
+  </div>
+
+  <div id="info" class="info hidden"></div>
+
+  <!-- sources table -->
+  <div id="sourcesCard" class="card hidden" style="margin-top:14px;">
+    <h2>Retrieved records (sources)</h2>
+    <table class="sources" id="sourcesTable">
+      <thead><tr><th style="width:6%">#</th><th style="width:14%">Record</th><th style="width:16%">Pest/disease</th><th style="width:18%">Time/stage</th><th style="width:8%">Score</th><th>Text</th></tr></thead>
+      <tbody id="sourcesBody"></tbody>
+    </table>
+  </div>
+
+  <!-- LLM-only answer -->
+  <div id="llmOnlyCard" class="card hidden" style="margin-top:14px;">
+    <h2 style="margin-top:0;">LLM-only answer (no retrieval)</h2>
+    <div id="llmOnly" class="info"></div>
+  </div>
+
+  <div class="footer-note">Research demo, not farming advice. Backend free tier sleeps after inactivity &#8212; first question may take ~30&#8209;60s to wake up.</div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'tarag488_backend';
+  const DEFAULT_BACKEND = 'https://tarag-488-api.onrender.com';
+  const $ = (id)=>document.getElementById(id);
+
+  function cleanUrl(u){
+    return String(u || '').trim().replace(/\/health\/?$/i,'').replace(/\/+$/,'');
+  }
+
+  // state
+  let backend = cleanUrl(localStorage.getItem(STORAGE_KEY) || DEFAULT_BACKEND);
+  const examples = [
+    "During the initial outbreak period of mites, is hawthorn leaf mite likely to get sick? What should I do in advance?",
+    "How can banana crown rot be managed after harvesting?",
+    "It's mid-June. How should rice bug be managed to prevent occurrence?",
+    "In winter, what management practices should be followed to prevent side-feeding mites?",
+    "জুনের মাঝামাঝি ধানের বাদামি গাছফড়িং দমনে কী করব?"
+  ];
+
+  // render examples
+  const exBox = $('examples');
+  examples.forEach(e=>{
+    const b=document.createElement('button');
+    b.textContent=e;
+    b.onclick=()=>{ $('question').value=e; $('question').focus(); };
+    exBox.appendChild(b);
+  });
+
+  // connection UI
+  const conn=$('conn'), connIcon=$('conn-icon'), connMsg=$('conn-msg');
+  const openSettings=$('open-settings');
+  const settingsCard=$('settings-card');
+  const backendUrlInput=$('backendUrl');
+  const saveSettings=$('saveSettings'), cancelSettings=$('cancelSettings'), settingsResult=$('settingsResult');
+
+  function showConn(ok, msg){
+    conn.classList.remove('hidden');
+    conn.className = 'conn '+(ok?'ok':'warn');
+    connIcon.textContent = ok ? '✓' : '⚠';
+    connMsg.textContent = msg;
+    openSettings.textContent = ok ? 'Change URL' : 'Set backend URL';
+    openSettings.style.display = 'inline-block';
+  }
+
+  // load saved or default backend
+  if(backend){
+    backendUrlInput.value = backend;
+    showConn(false, `Connecting to ${backend} (free tier may take ~30–60s to wake up)...`);
+    testBackend(backend, false);
+  } else {
+    showConn(false, 'No backend URL set. Enter your Render API URL to connect.');
+    settingsCard.classList.remove('hidden');
+  }
+
+  openSettings.onclick = ()=>{
+    settingsResult.textContent = '';
+    settingsCard.classList.remove('hidden');
+    settingsCard.scrollIntoView({behavior:'smooth'});
+  };
+  cancelSettings.onclick = ()=>{ settingsCard.classList.add('hidden'); };
+
+  saveSettings.onclick = async ()=>{
+    const u = cleanUrl(backendUrlInput.value);
+    backendUrlInput.value = u;
+    if(!u){ settingsResult.textContent='Please enter a URL.'; settingsResult.style.color='#8a1f1f'; return; }
+    saveSettings.disabled=true; saveSettings.textContent='Testing...';
+    settingsResult.textContent='Contacting /health (may take ~30–60s if sleeping)...';
+    settingsResult.style.color='#555';
+    const ok = await testBackend(u, false);
+    if(ok){
+      backend = u;
+      localStorage.setItem(STORAGE_KEY, u);
+      settingsResult.textContent='Connected & saved.';
+      settingsResult.style.color='#0f5132';
+      settingsCard.classList.add('hidden');
+    } else {
+      settingsResult.textContent='Could not reach that URL. Check it and try again.';
+      settingsResult.style.color='#8a1f1f';
+    }
+    saveSettings.disabled=false; saveSettings.textContent='Save & test';
+  };
+
+  async function testBackend(u, silent){
+    try{
+      const r = await fetch(u+'/health', {signal: AbortSignal.timeout(90000)});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const d = await r.json();
+      if(!silent){
+        showConn(true, `Connected to ${u} — ${d.chunks} records, API key ${d.api_key_set?'set':'NOT set'}.`);
+      }
+      return true;
+    }catch(e){
+      if(!silent) showConn(false, `Cannot reach ${u}: ${e.message}`);
+      return false;
+    }
+  }
+
+  // helpers
+  function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function addMsg(role, html){
+    const chat=$('chat');
+    const d=document.createElement('div');
+    d.className='msg '+role;
+    d.innerHTML=html;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+  function setLoading(loading){
+    $('sendBtn').disabled=loading;
+    $('question').disabled=loading;
+    if(loading){
+      const d=document.createElement('div'); d.className='msg assistant'; d.id='thinking';
+      d.innerHTML='&#8226;&#8226;&#8226;';
+      $('chat').appendChild(d); $('chat').scrollTop=$('chat').scrollHeight;
+    } else {
+      const t=$('thinking'); if(t) t.remove();
+    }
+  }
+
+  // autocomplete suggestions
+  let suggTimer=null;
+  $('question').addEventListener('input', ()=>{
+    const t=$('question').value.trim();
+    clearTimeout(suggTimer);
+    if(t.length<2 || !backend) return;
+    suggTimer=setTimeout(async ()=>{
+      try{
+        const r=await fetch(backend+'/suggest?text='+encodeURIComponent(t)+'&k=8',{signal:AbortSignal.timeout(10000)});
+        const data=await r.json();
+        const exBox=$('examples'); exBox.innerHTML='';
+        data.slice(0,8).forEach(s=>{
+          const b=document.createElement('button'); b.textContent=s.label; b.className='';
+          b.onclick=()=>{ $('question').value=s.question; $('question').focus(); };
+          exBox.appendChild(b);
+        });
+      }catch(e){/* ignore */ }
+    },250);
+  });
+
+  async function ask(){
+    const question=$('question').value.trim();
+    if(question.length<3){ alert('Please type a question (at least 3 characters).'); return; }
+    if(!backend){ showConn(false,'No backend URL set.'); return; }
+
+    const method=$('method').value;
+    const topK=parseInt($('topK').value||'5',10);
+    const diseaseF=$('diseaseF').value.trim()||null;
+    const timeF=$('timeF').value.trim()||null;
+    const compare=$('compare').checked;
+    const lang=$('lang').value;
+
+    $('info').classList.add('hidden');
+    $('sourcesCard').classList.add('hidden');
+    $('llmOnlyCard').classList.add('hidden');
+
+    addMsg('user', esc(question));
+    setLoading(true);
+
+    const body = { question, top_k: topK, method, disease_filter: diseaseF, time_filter: timeF };
+    const endpoint = (lang==='auto' && /[\u0980-\u09ff]/.test(question)) ? '/answer_bangla' : '/answer';
+
+    try{
+      const r = await fetch(backend+endpoint, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(300000)
+      });
+      if(!r.ok){
+        const txt = await r.text().catch(()=>'');
+        throw new Error('Server error '+r.status+(txt?': '+txt.slice(0,200):''));
+      }
+      const res = await r.json();
+
+      // assistant answer
+      addMsg('assistant', esc(res.answer || '').replace(/\[(\d+_\d+)\]/g,'<span class="tag">[$1]</span>'));
+
+      // info
+      let info = `Retrieval: <b>${res.retrieval_ms} ms</b> | LLM: <b>${esc(res.llm_model||'')}</b> <b>${res.llm_ms} ms</b> | method=${esc(res.settings?.method||method)}, index=hnsw, k=${topK}`;
+      if(res.lang==='bn'){
+        info += `<br><br><b>Bangla flip:</b> question &#8594; English: <i>${esc(res.question_en||'')}</i>`;
+        if(res.pests_found?.length) info += `<br>Pest names found: <b>${esc(res.pests_found.join(', '))}</b>`;
+        if(res.search_text) info += `<br>Search text: <i>${esc(res.search_text)}</i>`;
+        if(res.missing_in_bangla?.length) info += `<br><span style="color:#8a1f1f;">&#9888; Not kept in Bangla: ${esc(res.missing_in_bangla.join(', '))}</span> (check English answer below).`;
+      }
+      $('info').innerHTML=info;
+      $('info').classList.remove('hidden');
+
+      // sources
+      const bodyEl=$('sourcesBody'); bodyEl.innerHTML='';
+      if(res.sources && res.sources.length){
+        res.sources.forEach(s=>{
+          const tr=document.createElement('tr');
+          tr.innerHTML=`<td>${s.rank}</td><td><b>${esc(s.source_doc)}</b></td><td>${esc(s.disease)}</td><td>${esc(s.time)}</td><td>${s.score}</td><td>${esc(s.text)}</td>`;
+          bodyEl.appendChild(tr);
+        });
+        $('sourcesCard').classList.remove('hidden');
+      }
+
+      // LLM-only
+      if(compare){
+        const lr=await fetch(backend+'/answer_llm_only', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify(body), signal: AbortSignal.timeout(180000)
+        }).catch(()=>null);
+        if(lr && lr.ok){
+          const lo=await lr.json();
+          $('llmOnly').innerHTML=esc(lo.answer||'').replace(/\[(\d+_\d+)\]/g,'<span class="tag">[$1]</span>');
+          $('llmOnlyCard').classList.remove('hidden');
+        } else {
+          $('llmOnly').innerHTML='<span style="color:#8a1f1f;">LLM-only call failed.</span>';
+          $('llmOnlyCard').classList.remove('hidden');
+        }
+      }
+
+    } catch(e){
+      addMsg('assistant', '<span style="color:#8a1f1f;">Error: '+esc(e.message)+'. Is the backend running?</span>');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  $('sendBtn').onclick=ask;
+  $('question').addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); ask(); } });
+  $('clearBtn').onclick=()=>{
+    $('chat').innerHTML='';
+    $('info').classList.add('hidden');
+    $('sourcesCard').classList.add('hidden');
+    $('llmOnlyCard').classList.add('hidden');
+    $('question').value='';
+  };
+})();
+</script>
+
+</body>
+</html>
